@@ -1,91 +1,65 @@
-Here is a **production-grade README.md** for your project. Copy it directly.
-
----
-
-```markdown
 # 🛠️ Handi – On-Demand Home Services App (UAE)
 
-Handi is a mobile platform designed to connect **elders and families** with **trusted service providers** (cleaners, technicians, assistants) for household tasks.
+Handi connects **elders and families** with **trusted service providers** for household tasks.
 
-Built with a **production-first mindset** using Flutter + Firebase.
+Built for **speed, reliability, and real-world deployment in UAE**.
 
 ---
 
-## 🚀 Core Value Proposition
+## 🚀 Core Value
 
-- Simple UX for elders (large UI, minimal friction)
-- Family-assisted booking model
-- Real-time worker tracking
-- Subscription-based service model
-- UAE-focused infrastructure (payments, compliance)
+- Elder-friendly UX (simple, large UI)
+- Family-assisted booking
+- Real-time worker tracking (WIP)
+- Subscription-based services (WIP)
+- UAE-ready (payments, compliance)
 
 ---
 
 ## 🧱 Tech Stack
 
-| Layer | Technology |
-|------|-----------|
-| Frontend | Flutter (Dart) |
-| State Management | Riverpod |
-| Backend | Firebase (Auth, Firestore, Functions) |
-| Models | Freezed + JSON |
-| Maps | Google Maps Flutter |
-| Location | Geolocator |
-| Payments | Stripe / PayTabs |
-| Architecture | Clean Architecture |
+| Layer        | Stack                      |
+| ------------ | -------------------------- |
+| Frontend     | Flutter                    |
+| State        | Riverpod                   |
+| Backend      | Firebase (Auth, Firestore) |
+| Models       | Freezed                    |
+| Maps         | Google Maps                |
+| Location     | Geolocator                 |
+| Payments     | Stripe / PayTabs           |
+| Architecture | Clean Architecture         |
 
 ---
 
-## 📁 Project Structure
+## 📁 Structure
 
 ```
-
 lib/
-├── core/
-│   └── providers/
-│       ├── firebase_providers.dart
-│       └── app_providers.dart
-│
-├── data/
-│   ├── models/
-│   ├── repositories/
-│   └── services/
-│
-├── features/
-│   ├── auth/
-│   ├── customer/
-│   ├── worker/
-│   └── shared/
-│
+├── core/providers/
+├── data/{models,repositories,services}
+├── features/{auth,customer,worker,shared}
 └── main.dart
-
-````
+```
 
 ---
 
-## ⚙️ Setup Instructions
+## ⚙️ Quick Start (DO THIS EXACTLY)
 
 ### 1. Install Flutter
 
-Ensure Flutter is installed:
-
 ```bash
 flutter --version
-flutter doctor
-````
+```
 
 If not installed:
 
-* Download from: [https://flutter.dev/docs/get-started/install](https://flutter.dev/docs/get-started/install)
-* Extract to:
-
-```text
+```
 C:\src\flutter
 ```
 
-* Add to PATH:
+Add to PATH:
 
-```text
+```
 C:\src\flutter\bin
 ```
 
@@ -101,22 +75,18 @@ flutter pub get
 
 ### 3. Firebase Setup
 
-* Create Firebase project
-
-* Enable:
-
-  * Authentication (Phone OTP)
-  * Firestore Database
-
-* Add config:
-
 ```bash
 flutterfire configure
 ```
 
+Enable:
+
+- Phone Auth
+- Firestore
+
 ---
 
-### 4. Run the App
+### 4. Run
 
 ```bash
 flutter run
@@ -124,157 +94,161 @@ flutter run
 
 ---
 
-## 🔁 Current Flow (MVP)
+## 🔁 Current MVP Flow
 
-### 👤 Customer
+### Customer
 
-1. Login (OTP)
-2. Create booking
-3. View jobs
-4. Track worker (coming next)
+- Login (OTP)
+- Create booking
+- View jobs
 
-### 👷 Worker
+### Worker
 
-1. Login
-2. View pending jobs
-3. Accept job (transaction-safe)
+- Login
+- View pending jobs
+- Accept job (transaction-safe)
 
 ---
 
-## 🔐 Firestore Structure
-
-### `jobs` collection
+## 🔐 Firestore Schema
 
 ```json
-{
-  "id": "jobId",
-  "customerId": "uid",
-  "workerId": "uid|null",
-  "category": "Cleaning",
-  "address": "Ajman",
-  "scheduledTime": "timestamp",
-  "status": "pending | accepted | completed",
-  "createdAt": "timestamp"
+jobs: {
+  id,
+  customerId,
+  workerId,
+  category,
+  address,
+  scheduledTime,
+  status,
+  createdAt
 }
 ```
 
 ---
 
-## ⚠️ Critical Notes
+## ⚠️ Critical Gaps (BLOCKERS)
 
-### 1. Concurrency Safety
+These are not optional:
 
-Job acceptance uses Firestore transactions to prevent:
+### 1. ❌ No Security Rules
 
-* Double booking
-* Race conditions
+Anyone can:
 
----
+- accept any job
+- modify data
 
-### 2. Current Limitations
-
-* No payment integration yet
-* No subscription enforcement yet
-* No live tracking yet
-* No Firestore security rules (⚠️ must be added before production)
+👉 Must fix before any real usage
 
 ---
 
-## 🧪 Testing Flow
+### 2. ❌ Fake Booking Flow
 
-1. Login as customer
-2. Create booking
-3. Login as worker
-4. Accept job
-5. Verify Firestore update
+Current UI uses:
 
----
+```dart
+Quick Test Booking
+```
 
-## 📌 Next Development Priorities
-
-### High Priority
-
-* Booking Form UI (category, date, address)
-* Firestore Security Rules
-* Role selection after login
-
-### Medium Priority
-
-* Job detail screen
-* Worker live tracking
-* Subscription system
-
-### Low Priority
-
-* UI/UX polish (elder-friendly)
-* Arabic localization
+👉 Not usable. Replace immediately.
 
 ---
 
-## 🧠 Architectural Principles
+### 3. ❌ No Subscription Enforcement
 
-* Thin UI, heavy services
-* Repository abstraction for Firebase
-* Transaction-first design for critical flows
-* Stateless UI with Riverpod
+Business model not implemented yet.
 
 ---
 
-## 🚫 Known Anti-Patterns (Avoid)
+## 🧪 Test Flow
 
-* Business logic inside widgets
-* Direct Firestore calls from UI
-* Non-transactional updates for jobs
-* Hardcoded user IDs
+1. Customer → create job
+2. Worker → sees job
+3. Worker → accepts
+4. Verify Firestore update
 
 ---
 
-## 📄 License
+## 🧠 Architecture Rules
 
-Private project – not open for distribution.
+- UI = dumb
+- Services = business logic
+- Repos = data layer
+- All critical writes = transactions
+
+---
+
+## 🚫 Do NOT Do
+
+- Firestore calls inside UI
+- Non-transaction job updates
+- Hardcoded values
+- Mixing UI + business logic
+
+---
+
+## � Roadmap
+
+### Immediate (NEXT)
+
+- Booking Creation Screen (real UI)
+- Firestore Security Rules
+- Role Selection
+
+### Next
+
+- Job Detail Screen
+- Live Tracking
+- Subscription System
+
+### Later
+
+- Arabic UI
+- Accessibility (elder UX)
+- Admin tools
 
 ---
 
 ## 👤 Author
 
 **Robin Edwan**
-UAE-based Entrepreneur | Environmental Systems | Tech Builder
 
 ---
 
-## 🧭 Vision
+## 🧭 Direction
 
-Handi aims to become:
+Handi is not just a marketplace.
 
-> The default household services platform for elders in the UAE
+It is positioning toward:
 
-Long-term expansion:
-
-* B2G integrations (municipal services)
-* AI scheduling & dispatch
-* Predictive maintenance services
-* Smart home integrations
-
-```
+- Municipality integration
+- Regulated service infrastructure
+- Long-term B2G expansion
 
 ---
 
-## What you did right
-- Clean architecture baseline
-- Transaction-safe job acceptance
-- Separation of service vs repository
+## Final Assessment
 
-## What is still weak
-- No security rules → **critical vulnerability**
-- No booking UI → current UX is fake/test-only
-- No subscription logic enforced yet
+### Strong
+
+- Clean architecture
+- Correct use of transactions
+- Proper separation of concerns
+
+### Weak
+
+- Security is open → high risk
+- UX is placeholder → not usable
+- Core monetization missing
 
 ---
 
-## Next move (no debate)
+## Next Step
+
+Stop polishing docs.
 
 Build:
-👉 **Booking Creation Screen (real UI, not test button)**
 
-If you want, I’ll generate it **production-ready with Riverpod + validation + error states** next.
-```
+👉 **Booking Creation Screen (real flow)**
+
+If you're serious about shipping, this is the next move.

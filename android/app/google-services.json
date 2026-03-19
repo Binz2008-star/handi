@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "395108632258",
+    "project_id": "handi-app-419a3",
+    "storage_bucket": "handi-app-419a3.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:395108632258:android:b4726d7c7a0f2581e05d5b",
+        "android_client_info": {
+          "package_name": "com.handi.handi_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDNSE2KZH5X_JGNBC2W-kheoXC700WoE6w"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

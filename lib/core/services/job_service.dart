@@ -1,41 +1,70 @@
+import 'package:firebase_auth/firebase_auth.dart';
+
 import '../../data/models/job.dart';
-import '../../data/models/booking_request.dart';
-import 'api_service.dart';
+import '../../data/repositories/job_repository.dart';
 
 class JobService {
-  final ApiService _apiService;
+  JobService({
+    required this.repo,
+    required this.auth,
+  });
 
-  JobService({ApiService? apiService})
-      : _apiService = apiService ?? ApiService();
+  final JobRepository repo;
+  final FirebaseAuth auth;
 
-  Future<Job> createBooking({
-    required JobCategory category,
-    required DateTime scheduledTime,
+  Future<void> createBooking({
+    required String category,
+    required DateTime scheduledAt,
     required String address,
-    String? notes,
+    required double latitude,
+    required double longitude,
   }) async {
-    final request = BookingRequest(
-      category: category,
-      scheduledTime: scheduledTime,
-      address: address,
-      notes: notes,
-    );
-
-    final validationError = request.validate();
-    if (validationError != null) {
-      throw Exception(validationError);
+    final user = auth.currentUser;
+    if (user == null) {
+      throw Exception('Not logged in');
     }
 
-    return await _apiService.createBooking(request);
+    final now = DateTime.now();
+    final job = Job(
+      id: '',
+      customerId: user.uid,
+      workerId: null,
+      category: category,
+      address: address,
+      latitude: latitude,
+      longitude: longitude,
+      scheduledAt: scheduledAt,
+      status: JobStatus.pending,
+      createdAt: now,
+      updatedAt: now,
+    );
+
+    await repo.createJob(job);
   }
 
-  Future<List<Job>> getCustomerBookings(String customerId) async {
-    return await _apiService.getCustomerBookings(customerId);
+  Stream<List<Job>> watchPendingJobs() {
+    return repo.watchPendingJobs();
   }
 
-  Future<void> cancelBooking(String bookingId) async {
-    await _apiService.cancelBooking(bookingId);
+  Future<void> acceptJob(String jobId) async {
+    final user = auth.currentUser;
+    if (user == null) {
+      throw Exception('Not logged in');
+    }
+
+    await repo.acceptJob(jobId, user.uid);
   }
 
-  void dispose() => _apiService.dispose();
+  Future<List<Job>> getMyJobsAsCustomer() async {
+    final user = auth.currentUser;
+    if (user == null) {
+      throw Exception('Not logged in');
+    }
+
+    return repo.getJobsByCustomer(user.uid);
+  }
+
+  Future<void> cancelJob(String jobId) async {
+    await repo.cancelJob(jobId);
+  }
 }

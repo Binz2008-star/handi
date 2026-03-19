@@ -1,139 +1,110 @@
-import 'package:equatable/equatable.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 enum JobStatus {
   pending,
-  confirmed,
-  inProgress,
+  accepted,
   completed,
   cancelled,
 }
 
-enum JobCategory {
-  cleaning,
-  acMaintenance,
-  plumbing,
-  electrical,
-  elderAssistance,
-  handyman,
-  other,
-}
-
-class Job extends Equatable {
-  final String id;
-  final JobCategory category;
-  final DateTime scheduledTime;
-  final String address;
-  final JobStatus status;
-  final DateTime createdAt;
-  final DateTime? updatedAt;
-  final String? notes;
-  final String? customerId;
-  final String? providerId;
-
+class Job {
   const Job({
     required this.id,
+    required this.customerId,
+    required this.workerId,
     required this.category,
-    required this.scheduledTime,
     required this.address,
+    required this.latitude,
+    required this.longitude,
+    required this.scheduledAt,
     required this.status,
     required this.createdAt,
-    this.updatedAt,
-    this.notes,
-    this.customerId,
-    this.providerId,
+    required this.updatedAt,
   });
 
-  factory Job.fromJson(Map<String, dynamic> json) {
-    return Job(
-      id: json['id'] as String,
-      category: _categoryFromString(json['category'] as String),
-      scheduledTime: DateTime.parse(json['scheduledTime'] as String),
-      address: json['address'] as String,
-      status: _statusFromString(json['status'] as String),
-      createdAt: DateTime.parse(json['createdAt'] as String),
-      updatedAt: json['updatedAt'] != null
-          ? DateTime.parse(json['updatedAt'] as String)
-          : null,
-      notes: json['notes'] as String?,
-      customerId: json['customerId'] as String?,
-      providerId: json['providerId'] as String?,
-    );
-  }
-
-  Map<String, dynamic> toJson() => {
-        'id': id,
-        'category': categoryKey,
-        'scheduledTime': scheduledTime.toIso8601String(),
-        'address': address,
-        'status': statusKey,
-        'createdAt': createdAt.toIso8601String(),
-        'updatedAt': updatedAt?.toIso8601String(),
-        'notes': notes,
-        'customerId': customerId,
-        'providerId': providerId,
-      };
+  final String id;
+  final String customerId;
+  final String? workerId;
+  final String category;
+  final String address;
+  final double latitude;
+  final double longitude;
+  final DateTime scheduledAt;
+  final JobStatus status;
+  final DateTime createdAt;
+  final DateTime updatedAt;
 
   Job copyWith({
     String? id,
-    JobCategory? category,
-    DateTime? scheduledTime,
+    String? customerId,
+    String? workerId,
+    String? category,
     String? address,
+    double? latitude,
+    double? longitude,
+    DateTime? scheduledAt,
     JobStatus? status,
     DateTime? createdAt,
     DateTime? updatedAt,
-    String? notes,
-    String? customerId,
-    String? providerId,
   }) {
     return Job(
       id: id ?? this.id,
+      customerId: customerId ?? this.customerId,
+      workerId: workerId ?? this.workerId,
       category: category ?? this.category,
-      scheduledTime: scheduledTime ?? this.scheduledTime,
       address: address ?? this.address,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
+      scheduledAt: scheduledAt ?? this.scheduledAt,
       status: status ?? this.status,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
-      notes: notes ?? this.notes,
-      customerId: customerId ?? this.customerId,
-      providerId: providerId ?? this.providerId,
     );
   }
 
-  @override
-  List<Object?> get props => [
-        id, category, scheduledTime, address, status,
-        createdAt, updatedAt, notes, customerId, providerId,
-      ];
+  Map<String, dynamic> toFirestore() {
+    return {
+      'id': id,
+      'customerId': customerId,
+      'workerId': workerId,
+      'category': category,
+      'address': address,
+      'latitude': latitude,
+      'longitude': longitude,
+      'scheduledAt': Timestamp.fromDate(scheduledAt),
+      'status': status.name,
+      'createdAt': Timestamp.fromDate(createdAt),
+      'updatedAt': Timestamp.fromDate(updatedAt),
+    };
+  }
 
-  // ── Display helpers ─────────────────────────────────────
+  factory Job.fromFirestore(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
+    final data = doc.data();
 
-  String get categoryDisplayName {
-    switch (category) {
-      case JobCategory.cleaning:
-        return 'Cleaning';
-      case JobCategory.acMaintenance:
-        return 'AC Maintenance';
-      case JobCategory.plumbing:
-        return 'Plumbing';
-      case JobCategory.electrical:
-        return 'Electrical';
-      case JobCategory.elderAssistance:
-        return 'Elder Assistance';
-      case JobCategory.handyman:
-        return 'Handyman';
-      case JobCategory.other:
-        return 'Other';
-    }
+    return Job(
+      id: (data['id'] as String?) ?? doc.id,
+      customerId: data['customerId'] as String,
+      workerId: data['workerId'] as String?,
+      category: data['category'] as String,
+      address: (data['address'] as String?) ?? '',
+      latitude: (data['latitude'] as num?)?.toDouble() ?? 0,
+      longitude: (data['longitude'] as num?)?.toDouble() ?? 0,
+      scheduledAt: (data['scheduledAt'] as Timestamp).toDate(),
+      status: JobStatus.values.firstWhere(
+        (e) => e.name == data['status'],
+        orElse: () => JobStatus.pending,
+      ),
+      createdAt: (data['createdAt'] as Timestamp).toDate(),
+      updatedAt: (data['updatedAt'] as Timestamp).toDate(),
+    );
   }
 
   String get statusDisplayName {
     switch (status) {
       case JobStatus.pending:
         return 'Pending';
-      case JobStatus.confirmed:
-        return 'Confirmed';
-      case JobStatus.inProgress:
-        return 'In Progress';
+      case JobStatus.accepted:
+        return 'Accepted';
       case JobStatus.completed:
         return 'Completed';
       case JobStatus.cancelled:
@@ -141,98 +112,5 @@ class Job extends Equatable {
     }
   }
 
-  String get categoryKey {
-    switch (category) {
-      case JobCategory.cleaning:
-        return 'cleaning';
-      case JobCategory.acMaintenance:
-        return 'ac_maintenance';
-      case JobCategory.plumbing:
-        return 'plumbing';
-      case JobCategory.electrical:
-        return 'electrical';
-      case JobCategory.elderAssistance:
-        return 'elder_assistance';
-      case JobCategory.handyman:
-        return 'handyman';
-      case JobCategory.other:
-        return 'other';
-    }
-  }
-
-  String get statusKey {
-    switch (status) {
-      case JobStatus.pending:
-        return 'pending';
-      case JobStatus.confirmed:
-        return 'confirmed';
-      case JobStatus.inProgress:
-        return 'in_progress';
-      case JobStatus.completed:
-        return 'completed';
-      case JobStatus.cancelled:
-        return 'cancelled';
-    }
-  }
-
-  bool get isUpcoming => scheduledTime.isAfter(DateTime.now());
-  bool get canBeCancelled =>
-      status == JobStatus.pending || status == JobStatus.confirmed;
-
-  // ── Validation helpers ──────────────────────────────────
-
-  static String? validateAddress(String? value) {
-    if (value == null || value.trim().isEmpty) return 'Address is required';
-    if (value.trim().length < 10) return 'Please enter a complete address';
-    return null;
-  }
-
-  static String? validateScheduledTime(DateTime? value) {
-    if (value == null) return 'Please select a date and time';
-    if (value.isBefore(DateTime.now().add(const Duration(hours: 2)))) {
-      return 'Booking must be at least 2 hours in advance';
-    }
-    if (value.isAfter(DateTime.now().add(const Duration(days: 90)))) {
-      return 'Booking cannot be more than 90 days ahead';
-    }
-    return null;
-  }
-
-  // ── Private enum parsers ────────────────────────────────
-
-  static JobCategory _categoryFromString(String value) {
-    switch (value) {
-      case 'cleaning':
-        return JobCategory.cleaning;
-      case 'ac_maintenance':
-        return JobCategory.acMaintenance;
-      case 'plumbing':
-        return JobCategory.plumbing;
-      case 'electrical':
-        return JobCategory.electrical;
-      case 'elder_assistance':
-        return JobCategory.elderAssistance;
-      case 'handyman':
-        return JobCategory.handyman;
-      default:
-        return JobCategory.other;
-    }
-  }
-
-  static JobStatus _statusFromString(String value) {
-    switch (value) {
-      case 'pending':
-        return JobStatus.pending;
-      case 'confirmed':
-        return JobStatus.confirmed;
-      case 'in_progress':
-        return JobStatus.inProgress;
-      case 'completed':
-        return JobStatus.completed;
-      case 'cancelled':
-        return JobStatus.cancelled;
-      default:
-        return JobStatus.pending;
-    }
-  }
+  bool get canBeCancelled => status == JobStatus.pending;
 }

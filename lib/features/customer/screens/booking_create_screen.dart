@@ -1,9 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
-
 import '../../../core/providers/app_providers.dart';
-import '../../../data/models/job.dart';
 
 class BookingCreateScreen extends ConsumerStatefulWidget {
   const BookingCreateScreen({super.key});
@@ -15,335 +12,247 @@ class BookingCreateScreen extends ConsumerStatefulWidget {
 
 class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _addressController = TextEditingController();
-  final _notesController = TextEditingController();
 
-  JobCategory? _selectedCategory;
-  DateTime? _selectedDate;
-  TimeOfDay? _selectedTime;
+  final List<String> _categories = const [
+    'Cleaning',
+    'AC Maintenance',
+    'Plumbing',
+    'Electrical',
+    'Elder Assistance',
+  ];
 
-  static const _categories = JobCategory.values;
+  String _selectedCategory = 'Cleaning';
+  DateTime _scheduledTime = DateTime.now().add(const Duration(hours: 2));
+  bool _isSubmitting = false;
 
-  bool _isLoading = false;
-
-  @override
-  void dispose() {
-    _addressController.dispose();
-    _notesController.dispose();
-    super.dispose();
-  }
-
-  // ── Pickers ─────────────────────────────────────────────
-
-  Future<void> _pickDate() async {
+  Future<void> _pickDateTime() async {
     final now = DateTime.now();
-    final date = await showDatePicker(
+
+    final pickedDate = await showDatePicker(
       context: context,
-      initialDate: _selectedDate ?? now.add(const Duration(hours: 2)),
+      initialDate: _scheduledTime.isBefore(now) ? now : _scheduledTime,
       firstDate: now,
       lastDate: now.add(const Duration(days: 90)),
     );
-    if (date != null && mounted) {
-      setState(() => _selectedDate = date);
-    }
-  }
 
-  Future<void> _pickTime() async {
-    final time = await showTimePicker(
+    if (pickedDate == null || !mounted) return;
+
+    final pickedTime = await showTimePicker(
       context: context,
-      initialTime: _selectedTime ??
-          TimeOfDay.fromDateTime(
-            DateTime.now().add(const Duration(hours: 2)),
-          ),
+      initialTime: TimeOfDay.fromDateTime(_scheduledTime),
     );
-    if (time != null && mounted) {
-      setState(() => _selectedTime = time);
-    }
-  }
 
-  // ── Submit ──────────────────────────────────────────────
+    if (pickedTime == null) return;
+
+    setState(() {
+      _scheduledTime = DateTime(
+        pickedDate.year,
+        pickedDate.month,
+        pickedDate.day,
+        pickedTime.hour,
+        pickedTime.minute,
+      );
+    });
+  }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    final locationAsync = ref.read(currentLocationProvider);
 
-    if (_selectedCategory == null) {
-      _snack('Please select a category');
+    final location = locationAsync.valueOrNull;
+    if (location == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Current location is not available yet')),
+      );
       return;
     }
-    if (_selectedDate == null || _selectedTime == null) {
-      _snack('Please select date and time');
+
+    if (_scheduledTime.isBefore(DateTime.now())) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please select a future date and time')),
+      );
       return;
     }
 
-    setState(() => _isLoading = true);
+    setState(() => _isSubmitting = true);
 
     try {
-      final scheduled = DateTime(
-        _selectedDate!.year,
-        _selectedDate!.month,
-        _selectedDate!.day,
-        _selectedTime!.hour,
-        _selectedTime!.minute,
-      );
-
-      final timeError = Job.validateScheduledTime(scheduled);
-      if (timeError != null) {
-        _snack(timeError);
-        return;
-      }
-
       await ref.read(jobServiceProvider).createBooking(
-            category: _selectedCategory!,
-            scheduledTime: scheduled,
-            address: _addressController.text.trim(),
-            notes: _notesController.text.trim().isNotEmpty
-                ? _notesController.text.trim()
-                : null,
+            category: _selectedCategory,
+            scheduledAt: _scheduledTime,
+            address: location.address,
+            latitude: location.latitude,
+            longitude: location.longitude,
           );
 
+      ref.invalidate(myJobsProvider);
+
       if (!mounted) return;
+      Navigator.of(context).pop();
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Booking created successfully!'),
-          backgroundColor: Colors.green,
-        ),
+        const SnackBar(content: Text('Booking created successfully')),
       );
-      Navigator.pop(context);
-    } catch (e, st) {
+    } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Failed to create booking: $e'),
-          backgroundColor: Colors.red,
-        ),
+        SnackBar(content: Text('Failed to create booking: $e')),
       );
-      debugPrint('Booking error: $e\n$st');
     } finally {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) setState(() => _isSubmitting = false);
     }
   }
-
-  void _snack(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
-  }
-
-  // ── Helpers ─────────────────────────────────────────────
-
-  String _scheduledText() {
-    if (_selectedDate != null && _selectedTime != null) {
-      return DateFormat('dd MMM yyyy • HH:mm').format(DateTime(
-        _selectedDate!.year,
-        _selectedDate!.month,
-        _selectedDate!.day,
-        _selectedTime!.hour,
-        _selectedTime!.minute,
-      ));
-    }
-    return 'Tap to select';
-  }
-
-  IconData _categoryIcon(JobCategory cat) {
-    switch (cat) {
-      case JobCategory.cleaning:
-        return Icons.cleaning_services;
-      case JobCategory.acMaintenance:
-        return Icons.ac_unit;
-      case JobCategory.plumbing:
-        return Icons.water_drop;
-      case JobCategory.electrical:
-        return Icons.electrical_services;
-      case JobCategory.elderAssistance:
-        return Icons.elderly;
-      case JobCategory.handyman:
-        return Icons.build;
-      case JobCategory.other:
-        return Icons.miscellaneous_services;
-    }
-  }
-
-  String _categoryLabel(JobCategory cat) {
-    switch (cat) {
-      case JobCategory.cleaning:
-        return 'Cleaning';
-      case JobCategory.acMaintenance:
-        return 'AC Maintenance';
-      case JobCategory.plumbing:
-        return 'Plumbing';
-      case JobCategory.electrical:
-        return 'Electrical';
-      case JobCategory.elderAssistance:
-        return 'Elder Assistance';
-      case JobCategory.handyman:
-        return 'Handyman';
-      case JobCategory.other:
-        return 'Other';
-    }
-  }
-
-  // ── Build ───────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final locationAsync = ref.watch(currentLocationProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text('New Booking')),
-      body: GestureDetector(
-        onTap: () => FocusScope.of(context).unfocus(),
-        child: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(20),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // ── Header ──────────────────────────────
-                  Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(colors: [
-                        theme.colorScheme.primary.withOpacity(0.12),
-                        theme.colorScheme.primary.withOpacity(0.04),
-                      ]),
-                      borderRadius: BorderRadius.circular(16),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: 8),
+
+                // ── Header card ───────────────────────────
+                const Card(
+                  child: Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.home_repair_service, size: 36),
+                        SizedBox(height: 12),
+                        Text('Book a Service',
+                            style: TextStyle(
+                                fontSize: 24, fontWeight: FontWeight.w700)),
+                        SizedBox(height: 6),
+                        Text('Your location will be captured automatically'),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // ── Category dropdown ─────────────────────
+                DropdownButtonFormField<String>(
+                  value: _selectedCategory,
+                  decoration: const InputDecoration(
+                    labelText: 'Service Category',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: _categories
+                      .map((cat) => DropdownMenuItem(
+                            value: cat,
+                            child: Text(cat),
+                          ))
+                      .toList(),
+                  onChanged: (value) {
+                    if (value == null) return;
+                    setState(() => _selectedCategory = value);
+                  },
+                ),
+                const SizedBox(height: 16),
+
+                // ── Date & time picker ────────────────────
+                InkWell(
+                  onTap: _pickDateTime,
+                  child: InputDecorator(
+                    decoration: const InputDecoration(
+                      labelText: 'Scheduled Date & Time',
+                      border: OutlineInputBorder(),
+                    ),
+                    child: Row(children: [
+                      const Icon(Icons.schedule),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          '${_scheduledTime.day}/${_scheduledTime.month}/${_scheduledTime.year} '
+                          '${_scheduledTime.hour.toString().padLeft(2, '0')}:'
+                          '${_scheduledTime.minute.toString().padLeft(2, '0')}',
+                        ),
+                      ),
+                    ]),
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // ── Auto-detected location ────────────────
+                locationAsync.when(
+                  data: (location) => InputDecorator(
+                    decoration: InputDecoration(
+                      labelText: 'Detected Location',
+                      border: const OutlineInputBorder(),
+                      suffixIcon: IconButton(
+                        onPressed: () =>
+                            ref.invalidate(currentLocationProvider),
+                        icon: const Icon(Icons.refresh),
+                      ),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(Icons.home_repair_service,
-                            size: 48, color: theme.colorScheme.primary),
-                        const SizedBox(height: 12),
-                        Text('Book a Service',
-                            style: theme.textTheme.headlineSmall
-                                ?.copyWith(fontWeight: FontWeight.bold)),
-                        const SizedBox(height: 4),
-                        Text('Fill in the details below',
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: theme.colorScheme.onSurface
-                                  .withOpacity(0.6),
-                            )),
+                        Text(location.address),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Lat: ${location.latitude.toStringAsFixed(6)}, '
+                          'Lng: ${location.longitude.toStringAsFixed(6)}',
+                          style: const TextStyle(fontSize: 12),
+                        ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 28),
-
-                  // ── Category ────────────────────────────
-                  DropdownButtonFormField<JobCategory>(
-                    value: _selectedCategory,
+                  loading: () => const InputDecorator(
                     decoration: InputDecoration(
-                      labelText: 'Service Category',
-                      prefixIcon: const Icon(Icons.category),
-                      border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12)),
+                      labelText: 'Detected Location',
+                      border: OutlineInputBorder(),
                     ),
-                    items: _categories
-                        .map((cat) => DropdownMenuItem(
-                              value: cat,
-                              child: Row(children: [
-                                Icon(_categoryIcon(cat), size: 20),
-                                const SizedBox(width: 12),
-                                Text(_categoryLabel(cat)),
-                              ]),
-                            ))
-                        .toList(),
-                    onChanged: _isLoading
-                        ? null
-                        : (v) => setState(() => _selectedCategory = v),
-                    validator: (v) => v == null ? 'Required' : null,
+                    child: Row(children: [
+                      SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2)),
+                      SizedBox(width: 12),
+                      Expanded(child: Text('Capturing current location...')),
+                    ]),
                   ),
-                  const SizedBox(height: 24),
-
-                  // ── Date & Time ─────────────────────────
-                  InkWell(
-                    onTap: _isLoading
-                        ? null
-                        : () async {
-                            await _pickDate();
-                            if (_selectedDate != null && mounted) {
-                              await _pickTime();
-                            }
-                          },
-                    borderRadius: BorderRadius.circular(12),
-                    child: InputDecorator(
-                      decoration: InputDecoration(
-                        labelText: 'Scheduled Date & Time',
-                        prefixIcon: const Icon(Icons.schedule),
-                        border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12)),
-                      ),
-                      child: Text(
-                        _scheduledText(),
-                        style: TextStyle(
-                          color: (_selectedDate != null && _selectedTime != null)
-                              ? theme.colorScheme.onSurface
-                              : theme.colorScheme.onSurface.withOpacity(0.5),
-                        ),
+                  error: (e, _) => InputDecorator(
+                    decoration: InputDecoration(
+                      labelText: 'Detected Location',
+                      border: const OutlineInputBorder(),
+                      suffixIcon: IconButton(
+                        onPressed: () =>
+                            ref.invalidate(currentLocationProvider),
+                        icon: const Icon(Icons.refresh),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 24),
-
-                  // ── Address ─────────────────────────────
-                  TextFormField(
-                    controller: _addressController,
-                    decoration: InputDecoration(
-                      labelText: 'Full Address',
-                      prefixIcon: const Icon(Icons.location_on),
-                      hintText: 'Apartment, building, street, Ajman',
-                      border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12)),
-                    ),
-                    maxLines: 2,
-                    textCapitalization: TextCapitalization.sentences,
-                    validator: Job.validateAddress,
-                    enabled: !_isLoading,
-                  ),
-                  const SizedBox(height: 24),
-
-                  // ── Notes (optional) ────────────────────
-                  TextFormField(
-                    controller: _notesController,
-                    decoration: InputDecoration(
-                      labelText: 'Notes (optional)',
-                      prefixIcon: const Icon(Icons.note_add),
-                      hintText: 'Any special instructions...',
-                      border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12)),
-                    ),
-                    maxLines: 3,
-                    textCapitalization: TextCapitalization.sentences,
-                    enabled: !_isLoading,
-                  ),
-                  const SizedBox(height: 40),
-
-                  // ── Submit ──────────────────────────────
-                  FilledButton.icon(
-                    onPressed: _isLoading ? null : _submit,
-                    icon: _isLoading
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child:
-                                CircularProgressIndicator(strokeWidth: 2.5),
-                          )
-                        : const Icon(Icons.check_circle_outline),
-                    label: Text(
-                        _isLoading ? 'Creating...' : 'Confirm Booking'),
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12)),
+                    child: Text(
+                      'Could not get location: $e',
+                      style: const TextStyle(color: Colors.red),
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  TextButton(
-                    onPressed: _isLoading ? null : () => Navigator.pop(context),
-                    child: const Text('Cancel'),
-                  ),
-                ],
-              ),
+                ),
+                const SizedBox(height: 24),
+
+                // ── Submit button ─────────────────────────
+                ElevatedButton.icon(
+                  onPressed: _isSubmitting ? null : _submit,
+                  icon: _isSubmitting
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child:
+                              CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.check_circle_outline),
+                  label:
+                      Text(
+                      _isSubmitting ? 'Submitting...' : 'Confirm Booking'),
+                ),
+              ],
             ),
           ),
         ),
