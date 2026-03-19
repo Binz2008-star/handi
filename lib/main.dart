@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
@@ -31,6 +32,23 @@ void main() async {
           password: 'Test123456',
         );
       }
+    }
+  }
+
+  // Create user document if it doesn't exist
+  final user = auth.currentUser;
+  if (user != null) {
+    final firestore = FirebaseFirestore.instance;
+    final userDoc = await firestore.collection('users').doc(user.uid).get();
+    if (!userDoc.exists) {
+      await firestore.collection('users').doc(user.uid).set({
+        'uid': user.uid,
+        'phoneNumber': '+1234567890',
+        'role': 'customer',
+        'displayName': 'Test User',
+        'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
     }
   }
 

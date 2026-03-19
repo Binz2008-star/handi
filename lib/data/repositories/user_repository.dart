@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+
 import '../models/app_user.dart';
 
 abstract class UserRepository {
@@ -6,6 +7,7 @@ abstract class UserRepository {
   Future<void> createUser(AppUser user);
   Future<void> updateUser(String uid, Map<String, dynamic> data);
   Stream<AppUser?> watchUser(String uid);
+  Future<void> updateUserRole(String uid, String role);
 }
 
 class FirebaseUserRepository implements UserRepository {
@@ -32,6 +34,14 @@ class FirebaseUserRepository implements UserRepository {
   Future<void> updateUser(String uid, Map<String, dynamic> data) async {
     await _users.doc(uid).update({
       ...data,
+      'updatedAt': Timestamp.now(),
+    });
+  }
+
+  @override
+  Future<void> updateUserRole(String uid, String role) async {
+    await _users.doc(uid).update({
+      'role': role,
       'updatedAt': Timestamp.now(),
     });
   }

@@ -162,6 +162,8 @@ class _JobCard extends StatelessWidget {
         return Colors.orange;
       case JobStatus.accepted:
         return Colors.blue;
+      case JobStatus.inProgress:
+        return Colors.purple;
       case JobStatus.completed:
         return Colors.green;
       case JobStatus.cancelled:

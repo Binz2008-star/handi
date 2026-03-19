@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 enum JobStatus {
   pending,
   accepted,
+  inProgress,
   completed,
   cancelled,
 }
@@ -99,12 +100,38 @@ class Job {
     );
   }
 
+  factory Job.fromDocumentSnapshot(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final data = doc.data();
+    if (data == null) {
+      throw StateError('Job document does not exist');
+    }
+
+    return Job(
+      id: (data['id'] as String?) ?? doc.id,
+      customerId: data['customerId'] as String,
+      workerId: data['workerId'] as String?,
+      category: data['category'] as String,
+      address: (data['address'] as String?) ?? '',
+      latitude: (data['latitude'] as num?)?.toDouble() ?? 0,
+      longitude: (data['longitude'] as num?)?.toDouble() ?? 0,
+      scheduledAt: (data['scheduledAt'] as Timestamp).toDate(),
+      status: JobStatus.values.firstWhere(
+        (e) => e.name == data['status'],
+        orElse: () => JobStatus.pending,
+      ),
+      createdAt: (data['createdAt'] as Timestamp).toDate(),
+      updatedAt: (data['updatedAt'] as Timestamp).toDate(),
+    );
+  }
+
   String get statusDisplayName {
     switch (status) {
       case JobStatus.pending:
         return 'Pending';
       case JobStatus.accepted:
         return 'Accepted';
+      case JobStatus.inProgress:
+        return 'In Progress';
       case JobStatus.completed:
         return 'Completed';
       case JobStatus.cancelled:

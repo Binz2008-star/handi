@@ -1,12 +1,12 @@
 name: handi_app
 description: Handi Services - Professional home service booking app for Ajman
 
-publish_to: 'none'
+publish_to: "none"
 
 version: 1.0.0+1
 
 environment:
-  sdk: '>=3.0.0 <4.0.0'
+  sdk: ">=3.0.0 <4.0.0"
   flutter: ">=3.10.0"
 
 dependencies:
@@ -19,8 +19,9 @@ dependencies:
   firebase_core: ^3.13.0
   firebase_auth: ^5.5.2
   cloud_firestore: ^5.6.6
-  geolocator: ^13.0.4
-  geocoding: ^4.0.0
+  geolocator: ^10.1.0
+  geocoding: ^2.1.1
+  google_maps_flutter: ^2.10.1
 
 dev_dependencies:
   flutter_test:

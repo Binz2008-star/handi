@@ -5,12 +5,13 @@ import '../../data/repositories/job_repository.dart';
 
 class JobService {
   JobService({
-    required this.repo,
-    required this.auth,
-  });
+    required JobRepository jobRepository,
+    required FirebaseAuth firebaseAuth,
+  })  : _jobRepository = jobRepository,
+        _firebaseAuth = firebaseAuth;
 
-  final JobRepository repo;
-  final FirebaseAuth auth;
+  final JobRepository _jobRepository;
+  final FirebaseAuth _firebaseAuth;
 
   Future<void> createBooking({
     required String category,
@@ -19,9 +20,25 @@ class JobService {
     required double latitude,
     required double longitude,
   }) async {
-    final user = auth.currentUser;
+    final user = _firebaseAuth.currentUser;
     if (user == null) {
-      throw Exception('Not logged in');
+      throw StateError('Not logged in');
+    }
+
+    if (category.trim().isEmpty) {
+      throw ArgumentError('Category is required');
+    }
+    if (address.trim().isEmpty) {
+      throw ArgumentError('Address is required');
+    }
+    if (scheduledAt.isBefore(DateTime.now())) {
+      throw ArgumentError('Scheduled time must be in the future');
+    }
+    if (latitude < -90 || latitude > 90) {
+      throw ArgumentError('Invalid latitude');
+    }
+    if (longitude < -180 || longitude > 180) {
+      throw ArgumentError('Invalid longitude');
     }
 
     final now = DateTime.now();
@@ -29,8 +46,8 @@ class JobService {
       id: '',
       customerId: user.uid,
       workerId: null,
-      category: category,
-      address: address,
+      category: category.trim(),
+      address: address.trim(),
       latitude: latitude,
       longitude: longitude,
       scheduledAt: scheduledAt,
@@ -39,32 +56,49 @@ class JobService {
       updatedAt: now,
     );
 
-    await repo.createJob(job);
+    await _jobRepository.createJob(job);
   }
 
   Stream<List<Job>> watchPendingJobs() {
-    return repo.watchPendingJobs();
+    return _jobRepository.watchPendingJobs();
   }
 
   Future<void> acceptJob(String jobId) async {
-    final user = auth.currentUser;
+    final user = _firebaseAuth.currentUser;
     if (user == null) {
-      throw Exception('Not logged in');
+      throw StateError('Not logged in');
     }
 
-    await repo.acceptJob(jobId, user.uid);
+    await _jobRepository.acceptJob(jobId, user.uid);
   }
 
   Future<List<Job>> getMyJobsAsCustomer() async {
-    final user = auth.currentUser;
+    final user = _firebaseAuth.currentUser;
     if (user == null) {
-      throw Exception('Not logged in');
+      throw StateError('Not logged in');
     }
 
-    return repo.getJobsByCustomer(user.uid);
+    return _jobRepository.getJobsByCustomer(user.uid);
   }
 
   Future<void> cancelJob(String jobId) async {
-    await repo.cancelJob(jobId);
+    final user = _firebaseAuth.currentUser;
+    if (user == null) {
+      throw StateError('Not logged in');
+    }
+
+    await _jobRepository.cancelJob(jobId, user.uid);
+  }
+
+  Future<void> updateJobStatus({
+    required String jobId,
+    required JobStatus status,
+  }) async {
+    final user = _firebaseAuth.currentUser;
+    if (user == null) {
+      throw StateError('Not logged in');
+    }
+
+    await _jobRepository.updateJobStatus(jobId, status, user.uid);
   }
 }

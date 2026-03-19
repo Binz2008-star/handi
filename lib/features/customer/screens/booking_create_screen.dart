@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+
 import '../../../core/providers/app_providers.dart';
 
 class BookingCreateScreen extends ConsumerStatefulWidget {
@@ -11,9 +13,7 @@ class BookingCreateScreen extends ConsumerStatefulWidget {
 }
 
 class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
-  final _formKey = GlobalKey<FormState>();
-
-  final List<String> _categories = const [
+  static const List<String> _categories = <String>[
     'Cleaning',
     'AC Maintenance',
     'Plumbing',
@@ -21,9 +21,14 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
     'Elder Assistance',
   ];
 
-  String _selectedCategory = 'Cleaning';
+  final _formKey = GlobalKey<FormState>();
+
+  String _selectedCategory = _categories.first;
   DateTime _scheduledTime = DateTime.now().add(const Duration(hours: 2));
   bool _isSubmitting = false;
+
+  String get _formattedSchedule =>
+      DateFormat('dd/MM/yyyy hh:mm a').format(_scheduledTime);
 
   Future<void> _pickDateTime() async {
     final now = DateTime.now();
@@ -42,33 +47,59 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
       initialTime: TimeOfDay.fromDateTime(_scheduledTime),
     );
 
-    if (pickedTime == null) return;
+    if (pickedTime == null || !mounted) return;
+
+    final nextScheduled = DateTime(
+      pickedDate.year,
+      pickedDate.month,
+      pickedDate.day,
+      pickedTime.hour,
+      pickedTime.minute,
+    );
+
+    if (nextScheduled.isBefore(DateTime.now())) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Please select a future date and time'),
+          ),
+        );
+      }
+      return;
+    }
 
     setState(() {
-      _scheduledTime = DateTime(
-        pickedDate.year,
-        pickedDate.month,
-        pickedDate.day,
-        pickedTime.hour,
-        pickedTime.minute,
-      );
+      _scheduledTime = nextScheduled;
     });
   }
 
   Future<void> _submit() async {
-    final locationAsync = ref.read(currentLocationProvider);
+    if (_isSubmitting) return;
 
+    if (!_formKey.currentState!.validate()) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+
+    final locationAsync = ref.read(currentLocationProvider);
     final location = locationAsync.valueOrNull;
+
     if (location == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Current location is not available yet')),
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Current location is not available yet. Please refresh and try again.',
+          ),
+        ),
       );
       return;
     }
 
     if (_scheduledTime.isBefore(DateTime.now())) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select a future date and time')),
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Please select a future date and time'),
+        ),
       );
       return;
     }
@@ -87,18 +118,22 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
       ref.invalidate(myJobsProvider);
 
       if (!mounted) return;
-      Navigator.of(context).pop();
 
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.showSnackBar(
         const SnackBar(content: Text('Booking created successfully')),
       );
+
+      navigator.pop();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+
+      messenger.showSnackBar(
         SnackBar(content: Text('Failed to create booking: $e')),
       );
     } finally {
-      if (mounted) setState(() => _isSubmitting = false);
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
     }
   }
 
@@ -107,7 +142,9 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
     final locationAsync = ref.watch(currentLocationProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('New Booking')),
+      appBar: AppBar(
+        title: const Text('New Booking'),
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
@@ -117,8 +154,6 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const SizedBox(height: 8),
-
-                // ── Header card ───────────────────────────
                 const Card(
                   child: Padding(
                     padding: EdgeInsets.all(16),
@@ -127,18 +162,22 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
                       children: [
                         Icon(Icons.home_repair_service, size: 36),
                         SizedBox(height: 12),
-                        Text('Book a Service',
-                            style: TextStyle(
-                                fontSize: 24, fontWeight: FontWeight.w700)),
+                        Text(
+                          'Book a Service',
+                          style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                         SizedBox(height: 6),
-                        Text('Your location will be captured automatically'),
+                        Text(
+                          'Your location will be captured automatically',
+                        ),
                       ],
                     ),
                   ),
                 ),
                 const SizedBox(height: 16),
-
-                // ── Category dropdown ─────────────────────
                 DropdownButtonFormField<String>(
                   value: _selectedCategory,
                   decoration: const InputDecoration(
@@ -146,50 +185,55 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
                     border: OutlineInputBorder(),
                   ),
                   items: _categories
-                      .map((cat) => DropdownMenuItem(
-                            value: cat,
-                            child: Text(cat),
-                          ))
+                      .map(
+                        (category) => DropdownMenuItem<String>(
+                          value: category,
+                          child: Text(category),
+                        ),
+                      )
                       .toList(),
-                  onChanged: (value) {
-                    if (value == null) return;
-                    setState(() => _selectedCategory = value);
+                  onChanged: _isSubmitting
+                      ? null
+                      : (value) {
+                          if (value == null) return;
+                          setState(() => _selectedCategory = value);
+                        },
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return 'Please select a category';
+                    }
+                    return null;
                   },
                 ),
                 const SizedBox(height: 16),
-
-                // ── Date & time picker ────────────────────
                 InkWell(
-                  onTap: _pickDateTime,
+                  onTap: _isSubmitting ? null : _pickDateTime,
                   child: InputDecorator(
                     decoration: const InputDecoration(
                       labelText: 'Scheduled Date & Time',
                       border: OutlineInputBorder(),
                     ),
-                    child: Row(children: [
-                      const Icon(Icons.schedule),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          '${_scheduledTime.day}/${_scheduledTime.month}/${_scheduledTime.year} '
-                          '${_scheduledTime.hour.toString().padLeft(2, '0')}:'
-                          '${_scheduledTime.minute.toString().padLeft(2, '0')}',
+                    child: Row(
+                      children: [
+                        const Icon(Icons.schedule),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(_formattedSchedule),
                         ),
-                      ),
-                    ]),
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(height: 16),
-
-                // ── Auto-detected location ────────────────
                 locationAsync.when(
                   data: (location) => InputDecorator(
                     decoration: InputDecoration(
                       labelText: 'Detected Location',
                       border: const OutlineInputBorder(),
                       suffixIcon: IconButton(
-                        onPressed: () =>
-                            ref.invalidate(currentLocationProvider),
+                        onPressed: _isSubmitting
+                            ? null
+                            : () => ref.invalidate(currentLocationProvider),
                         icon: const Icon(Icons.refresh),
                       ),
                     ),
@@ -211,46 +255,53 @@ class _BookingCreateScreenState extends ConsumerState<BookingCreateScreen> {
                       labelText: 'Detected Location',
                       border: OutlineInputBorder(),
                     ),
-                    child: Row(children: [
-                      SizedBox(
+                    child: Row(
+                      children: [
+                        SizedBox(
                           width: 18,
                           height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2)),
-                      SizedBox(width: 12),
-                      Expanded(child: Text('Capturing current location...')),
-                    ]),
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                        SizedBox(width: 12),
+                        Expanded(
+                          child: Text('Capturing current location...'),
+                        ),
+                      ],
+                    ),
                   ),
-                  error: (e, _) => InputDecorator(
+                  error: (error, _) => InputDecorator(
                     decoration: InputDecoration(
                       labelText: 'Detected Location',
                       border: const OutlineInputBorder(),
                       suffixIcon: IconButton(
-                        onPressed: () =>
-                            ref.invalidate(currentLocationProvider),
+                        onPressed: _isSubmitting
+                            ? null
+                            : () => ref.invalidate(currentLocationProvider),
                         icon: const Icon(Icons.refresh),
                       ),
                     ),
                     child: Text(
-                      'Could not get location: $e',
+                      'Could not get location: $error',
                       style: const TextStyle(color: Colors.red),
                     ),
                   ),
                 ),
                 const SizedBox(height: 24),
-
-                // ── Submit button ─────────────────────────
-                ElevatedButton.icon(
-                  onPressed: _isSubmitting ? null : _submit,
-                  icon: _isSubmitting
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child:
-                              CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.check_circle_outline),
-                  label:
-                      Text(
-                      _isSubmitting ? 'Submitting...' : 'Confirm Booking'),
+                SizedBox(
+                  height: 52,
+                  child: ElevatedButton.icon(
+                    onPressed: _isSubmitting ? null : _submit,
+                    icon: _isSubmitting
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.check_circle_outline),
+                    label: Text(
+                      _isSubmitting ? 'Submitting...' : 'Confirm Booking',
+                    ),
+                  ),
                 ),
               ],
             ),
